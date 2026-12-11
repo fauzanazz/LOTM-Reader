@@ -203,7 +203,7 @@ async def main():
         if bookTL not in meta_map[bookID]:
             meta_map[bookID][bookTL] = []
 
-        files = [f for f in os.listdir(path) if f.endswith(".md") and f != "0000.md"]
+        files = [f for f in sorted(os.listdir(path)) if f.endswith(".md") and f != "0000.md"]
         gh_log(f"Found {len(files)} chapters for {bookID} ({bookTL})")
 
         for file in files:

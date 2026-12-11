@@ -15,7 +15,7 @@ today = datetime.date.today().strftime("%B %d, %Y")
 
 for path in paths:
     print(f"{'='*100}\n\n{'-'*10} Starting build for: {path} {'-'*10}")
-    files = [f for f in os.listdir(path) if f.endswith(".md") and f != "0000.md"]
+    files = [f for f in sorted(os.listdir(path)) if f.endswith(".md") and f != "0000.md"]
     chapters = defaultdict(list)
 
     for file in files:
