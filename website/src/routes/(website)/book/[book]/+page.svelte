@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { onMount } from "svelte";
+  import { getLastRead, getReadChapters, type LastRead } from "$lib/progress";
   import Icon from "@iconify/svelte";
   import imgLotmCover from "$lib/assets/web-lotm-cover.jpg?enhanced&w=9999";
   import imgCoiCover from "$lib/assets/web-coi-cover.jpg?enhanced&w=9999";
@@ -40,7 +41,9 @@
   let searchQuery = $state("");
   let selectedTL = $state("webnovel");
   let isReversed = $state(false);
-  let continueData = $state(null); // State to store lastRead data
+  let mounted = $state(false);
+  const continueData: LastRead | undefined = $derived(mounted ? getLastRead()[bookSlug] : undefined);
+  const readChapters = $derived(mounted ? getReadChapters(bookSlug, selectedTL) : new Set<number>());
 
   // Modal References
   let synopsisModal: HTMLDialogElement;
@@ -61,19 +64,11 @@
   // --- Handlers ---
 
   onMount(() => {
-    // Check for existing progress
-    const stored = localStorage.getItem("lastRead");
-    if (stored) {
-      try {
-        const data = JSON.parse(stored);
-        // Only valid if it matches the current book we are viewing
-        if (data.book === bookSlug) {
-          continueData = data;
-        }
-      } catch (e) {
-        console.error("Failed to parse reading history", e);
-      }
-    }
+    mounted = true;
+  });
+
+  $effect(() => {
+    if (continueData) selectedTL = continueData.tl;
   });
 
   function handleReadClick(e: MouseEvent) {
@@ -377,8 +372,12 @@
             class="btn {book.button_secondary} btn-soft justify-start h-auto py-4 text-left shadow-sm hover:scale-[1.01] transition-transform relative w-full overflow-hidden"
           >
             <div class="flex flex-col w-full min-w-0 pr-12">
-              <span class="text-xs opacity-60 font-mono">CHAPTER {ch.slug}</span
-              >
+              <span class="text-xs opacity-60 font-mono flex items-center gap-1">
+                CHAPTER {ch.slug}
+                {#if readChapters.has(ch.slug)}
+                  <Icon icon="material-symbols:check-rounded" class="size-4" /><span class="sr-only">Read</span>
+                {/if}
+              </span>
 
               <span
                 class="sm:text-xl text-base font-bold truncate w-full block"

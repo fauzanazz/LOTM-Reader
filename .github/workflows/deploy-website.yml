@@ -44,6 +44,9 @@ jobs:
       - name: Generate Svelte Pages
         run: python scripts/build_web.py
 
+      - name: Generate Glossary
+        run: python scripts/build_glossary.py
+
       # 7. Setup Node.js
       - name: Set up Node.js
         uses: actions/setup-node@v4

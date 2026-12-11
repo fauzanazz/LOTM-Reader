@@ -1,8 +1,9 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import { readerState } from "$lib/reader.svelte.ts";
+  import { getReadChapters } from "$lib/progress";
 
-  let { prefs, bookSlug, bookData, navState = $bindable() } = $props();
+  let { prefs, bookSlug, bookData, navState = $bindable(), onglossary } = $props();
 
   // State
   let modals = $state({
@@ -18,13 +19,13 @@
 
   // --- Constants: Themes ---
   const PRIORITY_THEMES = [
+    "black",
     "sunset",
     "light",
     "retro",
     "night",
     "business",
     "cupcake",
-    "black",
   ];
   const ALL_THEMES = [
     "sunset",
@@ -64,8 +65,8 @@
 
   // --- Constants: Fonts ---
   const BOOK_FONTS = [
-    "Alegreya",
     "Bookerly",
+    "Alegreya",
     "Roboto",
     "monospace",
     "Merriweather",
@@ -97,6 +98,11 @@
     );
   });
 
+  let tocOpenCount = $state(0);
+  const readChapters = $derived(
+    tocOpenCount ? getReadChapters(bookSlug, navState.selectedTL) : new Set<number>(),
+  );
+
   export function toggleFullscreen() {
     if (!document.fullscreenElement) {
       modals.chapter?.close();
@@ -110,6 +116,7 @@
 
   // Exports
   export const openTOC = () => {
+    tocOpenCount++;
     modals.chapter?.showModal();
     setTimeout(() => {
       modals.chapter
@@ -159,6 +166,18 @@
         <span class="hidden sm:inline">Contents</span>
       </button>
     </div>
+
+    {#if onglossary}
+      <div class="tooltip tooltip-bottom" data-tip="Glossary (G)">
+        <button
+          onclick={onglossary}
+          class="btn btn-ghost btn-sm btn-square rounded-btn"
+          aria-label="Glossary"
+        >
+          <Icon icon="material-symbols:menu-book-outline-rounded" class="size-6" />
+        </button>
+      </div>
+    {/if}
 
     <div class="tooltip tooltip-bottom" data-tip="Edit (E)">
       <button
@@ -231,7 +250,10 @@
           onclick={() => modals.chapter?.close()}
         >
           <span class="w-10 font-mono text-xs opacity-50">#{ch.slug}</span>
-          <span class="truncate">{ch.title}</span>
+          <span class="truncate grow text-left">{ch.title}</span>
+          {#if readChapters.has(ch.slug)}
+            <Icon icon="material-symbols:check-rounded" class="size-4 opacity-60 shrink-0" /><span class="sr-only">Read</span>
+          {/if}
         </a>
       {/each}
     </div>
@@ -462,6 +484,18 @@
               <span class="label-text">Show Comments</span>
             </label>
           </div>
+          {#if onglossary}
+            <div class="form-control">
+              <label class="label cursor-pointer justify-start gap-3">
+                <input
+                  type="checkbox"
+                  class="toggle toggle-sm toggle-primary"
+                  bind:checked={prefs.config.glossaryHighlights}
+                />
+                <span class="label-text">Highlight Glossary Names</span>
+              </label>
+            </div>
+          {/if}
         </div>
       </div>
     </div>

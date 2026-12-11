@@ -10,30 +10,36 @@
   // Components
   import Navbar from "$lib/reader/Navbar.svelte";
   import InfoBanner from "$lib/reader/InfoBanner.svelte";
+  import GlossaryDialog from "$lib/reader/Glossary.svelte";
 
   // Data
   import { readerState } from "$lib/reader.svelte.ts";
   import bookData from "$lib/meta.json";
+  import { getLastRead, saveLastRead, markRead } from "$lib/progress";
+  import { loadGlossary, highlight, clearHighlights, type Glossary } from "$lib/glossary";
 
   let { children } = $props();
 
   // --- Logic: User Preferences ---
+  const DEFAULT_CONFIG = {
+    theme: "black",
+    font: "Bookerly",
+    fontSize: 20,
+    fontWeight: 400,
+    lineHeight: 1.7,
+    textAlign: "left",
+    hyphens: false,
+    indent: false,
+    navbarVisible: true,
+    navbarSticky: true,
+    showComments: true,
+    showBottomBanner: true,
+    solidBackground: true,
+    glossaryHighlights: true,
+  };
+
   class UserPreferences {
-    config = $state({
-      theme: "sunset",
-      font: "Alegreya",
-      fontSize: 25,
-      fontWeight: 450,
-      lineHeight: 1.8,
-      textAlign: "justify",
-      hyphens: false,
-      indent: false,
-      navbarVisible: true,
-      navbarSticky: true,
-      showComments: true,
-      showBottomBanner: true,
-      solidBackground: true,
-    });
+    config = $state({ ...DEFAULT_CONFIG });
 
     constructor() {
       if (browser) {
@@ -56,21 +62,7 @@
 
     reset() {
       if (confirm("Reset settings?")) {
-        this.config = {
-          theme: "sunset",
-          font: "Alegreya",
-          fontSize: 25,
-          fontWeight: 450,
-          lineHeight: 1.8,
-          textAlign: "justify",
-          hyphens: false,
-          indent: false,
-          navbarVisible: true,
-          navbarSticky: true,
-          showComments: true,
-          showBottomBanner: true,
-          solidBackground: true,
-        };
+        this.config = { ...DEFAULT_CONFIG };
       }
     }
   }
@@ -118,6 +110,7 @@
   const prefs = new UserPreferences();
   let mainContainer: HTMLDivElement;
   let navbarRef: any;
+  let chapterArticle: HTMLElement;
 
   // --- Giscus Lazy Loading & Error Mitigation State ---
   let giscusLoggedIn = $state<boolean>(
@@ -322,6 +315,28 @@
     navState.selectedTL = currentTL;
   });
 
+  let glossaryRef: GlossaryDialog | undefined = $state();
+  let glossary = $state.raw<Glossary | null>(null);
+  let navigationCount = $state(0);
+
+  $effect(() => {
+    const book = bookSlug;
+    const tl = currentTL;
+    glossary = null;
+    loadGlossary(book, tl).then((g) => {
+      if (book === bookSlug && tl === currentTL) glossary = g;
+    });
+  });
+
+  $effect(() => {
+    navigationCount;
+    if (!chapterArticle) return;
+    clearHighlights(chapterArticle);
+    if (glossary && prefs.config.glossaryHighlights) {
+      highlight(chapterArticle, glossary, (id) => glossaryRef?.open(id));
+    }
+  });
+
   function readerPathId(url: URL): string | null {
     const p = url.pathname.replace(/\/$/, "").split("/").filter(Boolean);
     if (p[0] !== "read" || p.length < 4) return null;
@@ -350,8 +365,14 @@
       dismissOnUnhover: true,
       buttonTemplate: `<button aria-label="Footnote <% number %>" class="relative btn btn-xs btn-info px-3 py-2 h-3 text-sm mx-1 font-mono"><% number %></button>`,
     });
+    navigationCount++;
 
-    if (!browser || !from || !to) return;
+    if (!browser || !to) return;
+
+    const saved = getLastRead()[bookSlug];
+    if (saved?.slug !== currentChapter || saved?.tl !== currentTL) saveProgress(0);
+
+    if (!from) return;
 
     const prevId = readerPathId(from.url);
     const nextId = readerPathId(to.url);
@@ -363,9 +384,9 @@
 
   onMount(async () => {
     if (browser) {
-      const lastRead = JSON.parse(localStorage.getItem("lastRead") || "{}");
+      const lastRead = getLastRead()[bookSlug];
       // Check if saved position matches current URL
-      if (lastRead.slug == currentChapter && lastRead.book === bookSlug) {
+      if (lastRead?.slug == currentChapter && lastRead.tl === currentTL) {
         window.scrollTo({ top: lastRead.scroll, behavior: "instant" });
       }
       window.addEventListener("scroll", handleScroll);
@@ -376,17 +397,21 @@
     if (browser) window.removeEventListener("scroll", handleScroll);
   });
 
+  function saveProgress(scroll: number) {
+    saveLastRead({
+      book: bookSlug,
+      tl: currentTL,
+      slug: currentChapter,
+      scroll,
+      timestamp: Date.now(),
+    });
+  }
+
   function handleScroll() {
-    localStorage.setItem(
-      "lastRead",
-      JSON.stringify({
-        book: bookSlug,
-        tl: currentTL,
-        slug: currentChapter,
-        scroll: window.scrollY,
-        timestamp: Date.now(),
-      }),
-    );
+    saveProgress(window.scrollY);
+    if (chapterArticle && chapterArticle.getBoundingClientRect().bottom <= window.innerHeight) {
+      markRead(bookSlug, currentTL, currentChapter);
+    }
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -409,6 +434,9 @@
         break;
       case "s":
         navbarRef?.openSettings();
+        break;
+      case "g":
+        glossaryRef?.open();
         break;
       case "c":
         if (!commentsOpen) {
@@ -466,7 +494,18 @@
     --card-bg-opacity: {prefs.config.solidBackground ? 1 : 0};
   "
 >
-  <Navbar bind:this={navbarRef} {prefs} {bookSlug} {bookData} bind:navState />
+  <Navbar
+    bind:this={navbarRef}
+    {prefs}
+    {bookSlug}
+    {bookData}
+    bind:navState
+    onglossary={glossary ? () => glossaryRef?.open() : undefined}
+  />
+
+  {#if glossary}
+    <GlossaryDialog bind:this={glossaryRef} {glossary} {bookSlug} tl={currentTL} chapter={currentChapter} />
+  {/if}
 
   <main class="mx-auto my-3 max-w-4xl w-full px-6 py-12 md:px-12 z-0 relative">
     <div
@@ -475,6 +514,7 @@
     ></div>
 
     <article
+      bind:this={chapterArticle}
       class="chapter-content prose prose-lg md:prose-xl max-w-none wrap-break-word"
     >
       {@render children()}
@@ -634,10 +674,27 @@
     text-align: var(--chapter-align);
     hyphens: var(--chapter-hyphens);
     font-weight: var(--chapter-weight, 400);
+    --tw-prose-body: var(--color-base-content);
   }
 
   .chapter-content :global(p) {
     text-indent: var(--chapter-indent);
+  }
+
+  .chapter-content :global(.glossary-term) {
+    font: inherit;
+    color: inherit;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  .chapter-content :global(.glossary-term:hover) {
+    text-decoration-color: currentColor;
   }
 
   :global(:fullscreen) {

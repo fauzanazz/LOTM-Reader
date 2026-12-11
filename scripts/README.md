@@ -4,12 +4,13 @@
 
 Standalone Python build and automation scripts run from the repository root by GitHub Actions. They turn the
 Markdown chapters in `chapters/` and the illustrations in `images/` into two outputs: EPUB books and the
-SvelteKit reader pages. One more script relays GitHub Discussion comments to Discord. The scripts do not import
+SvelteKit reader pages. A glossary pair fetches LOTM wiki entries and indexes their mentions per chapter. One more
+script relays GitHub Discussion comments to Discord. The scripts do not import
 each other. Every path is relative to the current working directory, so run them from the repo root
 (`python scripts/<name>.py`); [`discussion.py`](discussion.py) is the exception — it uses no repo-relative
 paths and only reads `$GITHUB_EVENT_PATH`.
 
-The four steps are separate workflows with separate triggers; nothing chains them:
+The steps are separate workflows with separate triggers; nothing chains them:
 
 1. Images: [`optimize_images.py`](optimize_images.py)
    ([`../.github/workflows/process-images.yml`](../.github/workflows/process-images.yml)) — runs on pushes to
@@ -17,10 +18,12 @@ The four steps are separate workflows with separate triggers; nothing chains the
 2. EPUB: [`images_epub.py`](images_epub.py), then [`build_epub.py`](build_epub.py)
    ([`../.github/workflows/generate-epub.yml`](../.github/workflows/generate-epub.yml)) — monthly cron
    (`0 0 1 * *`) or manual.
-3. Website: [`build_web.py`](build_web.py)
+3. Website: [`build_web.py`](build_web.py), then [`build_glossary.py`](build_glossary.py)
    ([`../.github/workflows/deploy-website.yml`](../.github/workflows/deploy-website.yml)) — twice-monthly cron
    (`0 0 1,15 * *`) or manual.
-4. Discussions: [`discussion.py`](discussion.py)
+4. Glossary source: [`fetch_glossary.py`](fetch_glossary.py) — run manually, not by any workflow; its committed
+   output [`../glossary/lotm.json`](../glossary/lotm.json) is the input of [`build_glossary.py`](build_glossary.py).
+5. Discussions: [`discussion.py`](discussion.py)
    ([`../.github/workflows/discussions.yml`](../.github/workflows/discussions.yml)) — runs on the
    `discussion_comment` event.
 
@@ -41,6 +44,8 @@ are installed per workflow, not from a requirements file: `generate-epub.yml` in
 | [`images_epub.py`](images_epub.py) | `./images/**/*.webp` | `./images_default/**` (`.webp`), `./images_legacy/**` (`.jpg`) |
 | [`build_epub.py`](build_epub.py) | `./chapters/{lotm/webnovel,lotm/oldtl,coi/webnovel}/*.md`, `./images_default`, `./images_legacy`, [`epub.css`](epub.css) | `./epub/*.epub` and the temporary `./epub/*.md` |
 | [`build_web.py`](build_web.py) | the same three chapter dirs, [`../website/src/lib/reader/template.svelte`](../website/src/lib/reader/template.svelte), `website/static/assets/images` (for image sizes) | `website/src/routes/(reader)/read/<book>/<tl>/<slug>/+page.svelte`, [`../website/src/lib/meta.json`](../website/src/lib/meta.json) |
+| [`fetch_glossary.py`](fetch_glossary.py) | the Fandom wiki MediaWiki API (`lordofthemysteries.fandom.com/api.php`), `./chapters/lotm/webnovel/*.md` (common-word test) | [`../glossary/lotm.json`](../glossary/lotm.json) (overwritten) |
+| [`build_glossary.py`](build_glossary.py) | [`../glossary/lotm.json`](../glossary/lotm.json), [`../glossary/lotm.overrides.json`](../glossary/lotm.overrides.json), `./chapters/lotm/{webnovel,oldtl}/*.md` | `website/static/glossary/lotm/<tl>/index.json`, `website/static/glossary/lotm/<tl>/snippets/<slug // 25>.json` (gitignored); with `--audit`, a JSON report on stdout (logs go to stderr) |
 | [`discussion.py`](discussion.py) | the `$GITHUB_EVENT_PATH` JSON, a remote profanity list | GitHub GraphQL (comment patch), Discord webhook |
 
 ## Interface
@@ -81,6 +86,49 @@ are installed per workflow, not from a requirements file: `generate-epub.yml` in
   taking a `type` argument (`group`, `endgroup`, `error`, `info`) that prints with `flush=True`;
   [`images_epub.py:gh_log`](images_epub.py) also computes an unused emoji-stripped `safe_msg`.
 - [`discussion.py:main`](discussion.py): entry point for a GitHub `discussion_comment` event.
+- [`fetch_glossary.py:main`](fetch_glossary.py): manual entry point (stdlib only). Walks the wiki category trees
+  (characters: `Book One Characters`; locations: `Locations`; items: `Sealed Artifacts` and `Items`; organizations:
+  `Organizations`) with a visited set, skipping categories matched by `EXCLUDED_CATEGORY`. A page in several types
+  gets the first of character, organization, location, item (`PRIORITY`).
+- [`fetch_glossary.py:exclusion_reason`](fetch_glossary.py): drops subpages (`/` in title), `List of` pages,
+  redirects, disambiguations, pages whose infobox `novel =` cites only `{{Cite Book|2|…}}`, and pages with a
+  `theme = Book2` infobox and no Book 1 citation.
+- [`fetch_glossary.py:fetch_summary`](fetch_glossary.py): `action=parse&section=0`, then
+  [`fetch_glossary.py:LeadParser`](fetch_glossary.py) keeps only `<p>` text outside infoboxes, tables, quotes,
+  references and lists; [`fetch_glossary.py:trim_summary`](fetch_glossary.py) cuts at a sentence end within 600
+  characters.
+- [`fetch_glossary.py:derived_first_name`](fetch_glossary.py): characters with a 2–3 token name get their first
+  token as an extra form, unless it is a stopword or title, or the name contains a lowercase word.
+  [`fetch_glossary.py:is_common_word`](fetch_glossary.py) drops any single-word form whose lowercase appears more
+  than 3 times in the webnovel corpus. Forms shared with another entry are dropped, and wiki aliases are never
+  used.
+- [`build_glossary.py:build_tl`](build_glossary.py): per translation, matches one case-sensitive alternation of all
+  forms and `exclude` phrases (longest first, word boundaries) over each chapter's plain-text paragraphs
+  ([`build_glossary.py:plain_paragraphs`](build_glossary.py)) and writes `index.json` (entries with at least one
+  mention, plus `mentions` slugs and matching per-chapter `counts`, and a top-level `exclude` list) and one snippet file per 25 slugs. Chapter
+  selection mirrors [`build_web.py:main`](build_web.py): `0000.md` and chapters without `slug` are skipped.
+- Short-form context rule ([`build_glossary.py:short_forms`](build_glossary.py),
+  [`build_glossary.py:is_other_name`](build_glossary.py)): a one-word form of an entry that also has a longer form
+  (`Patrick` of `Patrick Bryan`) is not counted when the next word on the same line is a capitalized word that is
+  not close to one of the entry's own name words (`Patrick Jason`, `Roselle Memorial`). Close = same after accent
+  folding, a prefix of 3+ letters, or a `difflib` ratio of at least 0.75 (`Pellè`, `Mayer`, `Stevens`). Each
+  rejected phrase goes into `exclude`, so [`../website/src/lib/glossary.ts`](../website/src/lib/glossary.ts) skips
+  the same spans when it highlights.
+- [`build_glossary.py:apply_overrides`](build_glossary.py): reviewed decisions from
+  [`../glossary/lotm.overrides.json`](../glossary/lotm.overrides.json): `drop_forms` and `add_forms`
+  (`{ "<entry id>": ["Form", ...] }`), `exclude` (phrases never matched) and `images`
+  (`{ "<image file stem>": "<entry id>" | null }`). An unknown entry id stops the build. The file is applied at
+  build time, so a new wiki fetch does not lose it.
+- Character images: [`build_glossary.py:build_tl`](build_glossary.py) finds each `images/lotm/characters/**`
+  image in the chapter Markdown and adds `images: [{ src, chapter, caption }]` to the entry whose id equals the
+  file stem (or the id that `images` maps it to; `null` skips it). `src` is the `/assets/images/...webp` path that
+  [`build_web.py:process_html_images`](build_web.py) also uses. The reader shows the newest image with
+  `chapter` ≤ the current chapter, so an image unlocks at the chapter where the novel shows it. Stems with no
+  entry and no `images` key are logged to stderr.
+- `--audit`: prints, per translation, each short form with rejected contexts, its count of accepted ("lone") uses
+  and up to 3 example snippets, for a manual review that ends in the overrides file.
+- [`build_glossary.py:make_snippet`](build_glossary.py): the first matching paragraph per entry per chapter,
+  trimmed to at most 180 characters around the match with `…` at cut ends.
 - [`epub.css`](epub.css): stylesheet passed to pandoc with `--css` by [`build_epub.py`](build_epub.py). Style
   asset only, no code.
 
@@ -115,6 +163,9 @@ are installed per workflow, not from a requirements file: `generate-epub.yml` in
   `frontmatter.load`.
 - [`build_web.py:main`](build_web.py) strips one leading `#` from Markdown headings that start with `##` or more
   (`re.sub(r"^#(#+)", r"\1", …)`) before conversion.
+- [`fetch_glossary.py`](fetch_glossary.py) makes network calls (User-Agent set, 0.15 s delay, 4 worker threads) and
+  takes a few minutes; run it by hand and review the diff of [`../glossary/lotm.json`](../glossary/lotm.json)
+  before committing. [`build_glossary.py`](build_glossary.py) needs that file and `python-frontmatter`.
 - [`discussion.py:main`](discussion.py) exits 1 if `DISCORD_MAIN`, `GITHUB_TOKEN` or `GITHUB_EVENT_PATH` is
   missing, if the event file itself is not found, or if the event JSON lacks `comment`, `discussion`,
   `comment["body"]` or `comment["node_id"]`.
@@ -132,6 +183,9 @@ are installed per workflow, not from a requirements file: `generate-epub.yml` in
 - [`build_web.py:main`](build_web.py) deletes `website/src/routes/(reader)/read/` with `shutil.rmtree`, regenerates
   one `+page.svelte` per chapter, and overwrites `website/src/lib/meta.json` (`{bookID: {tl: [chapter
   front matter...]}}`).
+- [`fetch_glossary.py:main`](fetch_glossary.py) overwrites [`../glossary/lotm.json`](../glossary/lotm.json).
+- [`build_glossary.py:build_tl`](build_glossary.py) deletes and regenerates `website/static/glossary/lotm/<tl>/` for
+  each translation present.
 - [`discussion.py:main`](discussion.py) fetches the profanity list from a raw file in the sibling
   `Bittu5134/ORV-Reader` repository (`PROFANITY_URL`), adds `CUSTOM_TRIGGERS`
   (`spoiler spoil bittu realnpc`) to it, and drops anything in `WHITELIST`. If the fetch fails, returns

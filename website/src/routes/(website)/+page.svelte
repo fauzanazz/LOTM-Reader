@@ -1,6 +1,7 @@
 <script>
   import Icon from "@iconify/svelte";
   import imgTheFool from "$lib/assets/web-the-fool.jpg?enhanced&w=9999";
+  import ContinueReading from "$lib/ContinueReading.svelte";
 </script>
 
 
@@ -42,6 +43,10 @@
     <div class="flex gap-4">
       <a class="btn btn-lg btn-soft btn-primary" href="/book" data-sveltekit-preload-data>Read Now</a>
       <a class="btn btn-lg btn-soft btn-secondary" href="/download">Download</a>
+    </div>
+
+    <div class="mt-6 w-full flex justify-center md:justify-start">
+      <ContinueReading />
     </div>
   </div>
 

@@ -7,6 +7,12 @@ Shared code and data for the site, imported via the `$lib` alias (configured in 
 ## Interface
 
 - [`reader.svelte.ts:readerState`](reader.svelte.ts) — global `$state` with `ch_meta` (`title`, `slug`, `category`, `index`, `section`, `discussion`, `description`) for the chapter currently shown.
+- [`progress.ts:getLastRead`](progress.ts) / [`progress.ts:saveLastRead`](progress.ts) — `localStorage["lastRead"]`, a map `{ [book]: { book, tl, slug, scroll, timestamp } }`; `getLastRead` turns the old single-entry format into a one-book map.
+- [`progress.ts:getReadChapters`](progress.ts) / [`progress.ts:markRead`](progress.ts) — `localStorage["readChapters"]`, a map `{ "<book>/<tl>": number[] }` of chapter slugs.
+- [`ContinueReading.svelte`](ContinueReading.svelte) — no props; after mount lists one "Continue" link per book in `lastRead`, newest first, with chapter title from [`meta.json`](meta.json) and a relative time. Renders nothing without history.
+- [`glossary.ts:loadGlossary`](glossary.ts) — fetches `/glossary/<book>/<tl>/index.json` (written by [`../../../scripts/build_glossary.py`](../../../scripts/build_glossary.py)) once per book/TL; resolves `null` when the file is missing (for example COI). Builds `byId`, `byForm` and one Unicode-boundary `pattern` with longest forms first.
+- [`glossary.ts:loadSnippets`](glossary.ts) — fetches `/glossary/<book>/<tl>/snippets/<slug / 25>.json` once per block and returns `{ [entryId]: snippet }` for one chapter.
+- [`glossary.ts:highlight`](glossary.ts) / [`glossary.ts:clearHighlights`](glossary.ts) — wrap the first match of each entry in a `<button class="glossary-term" data-glossary-id>` inside the chapter text (skips links, buttons, headings, `sup`, `figcaption` and footnotes), and undo it.
 - [`meta.json`](meta.json) — generated chapter index (data, not code): `{ lotm: { webnovel: [...], oldtl: [...] }, coi: { webnovel: [...] } }`; each entry has `category`, `discussion`, `index`, `section`, `slug`, `title` (some also `discussions`). Written by [`../../../scripts/build_web.py`](../../../scripts/build_web.py) (`META_OUTPUT_PATH`).
 - [`index.ts`](index.ts) — empty barrel (comment only).
 - [`reader/README.md`](reader/README.md) — reader UI components and the chapter page template.

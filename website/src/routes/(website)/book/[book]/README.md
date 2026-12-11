@@ -19,11 +19,11 @@ Landing page for one novel: cover, synopsis, "Read/Continue" and download button
 - Only slugs present in [`+page.svelte:bookConfigs`](+page.svelte) render; `book` is `undefined` for any other slug.
 - TL options are exactly the keys under the book in [`../../../../lib/meta.json`](../../../../lib/meta.json); the default TL is `webnovel`.
 - Reader links are relative (`../../read/...`) and rely on `trailingSlash = "always"` from [`../../../+layout.ts:trailingSlash`](../../../+layout.ts).
-- A stored `lastRead` entry is only used when its `book` equals the current `bookSlug` ([`+page.svelte:onMount`](+page.svelte)).
+- `continueData` is `getLastRead()[bookSlug]` from [`../../../../lib/progress.ts`](../../../../lib/progress.ts); when it exists, `selectedTL` switches to its `tl`.
 
 ## Side Effects
 
-- Reads `localStorage["lastRead"]` on mount ([`+page.svelte:onMount`](+page.svelte)); parse errors are logged to the console, never thrown.
+- Reads `localStorage["lastRead"]` and `localStorage["readChapters"]` after mount through [`../../../../lib/progress.ts`](../../../../lib/progress.ts); read chapters get a check mark in the list.
 - Opens `<dialog>` modals (`synopsisModal`, `tlSelectionModal`).
 
 ## Verification

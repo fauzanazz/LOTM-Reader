@@ -7,17 +7,18 @@ Chapter-reading shell. The chapter pages themselves live under `read/<book>/<tl>
 ## Interface
 
 - Routes produced (via generated children): `/read/{book}/{tl}/{chapter}/`.
-- [`+layout.svelte:UserPreferences`](%2Blayout.svelte) — `$state` `config` (`theme`, `font`, `fontSize`, `fontWeight`, `lineHeight`, `textAlign`, `hyphens`, `indent`, `navbarVisible`, `navbarSticky`, `showComments`, `showBottomBanner`, `solidBackground`), `load()`, `reset()` (only after a blocking `confirm("Reset settings?")` dialog).
+- [`+layout.svelte:DEFAULT_CONFIG`](%2Blayout.svelte) — defaults for new readers and `reset()`: theme `black`, font `Bookerly`, size 20, weight 400, line height 1.7, left aligned. Saved `readerSettings` always win, so readers who already have settings keep them. Chapter text uses the full `base-content` color (`--tw-prose-body` in the `.chapter-content` style), not the 80% color of the typography plugin.
+- [`+layout.svelte:UserPreferences`](%2Blayout.svelte) — `$state` `config` (`theme`, `font`, `fontSize`, `fontWeight`, `lineHeight`, `textAlign`, `hyphens`, `indent`, `navbarVisible`, `navbarSticky`, `showComments`, `showBottomBanner`, `solidBackground`, `glossaryHighlights`), `load()`, `reset()` (only after a blocking `confirm("Reset settings?")` dialog).
 - [`+layout.svelte:getGiscusTheme`](%2Blayout.svelte) — maps a daisyUI theme name to a Giscus theme (default `dark`).
 - [`+layout.svelte:readerPathId`](%2Blayout.svelte) — `book/tl/slug` id of a `/read/...` URL, or `null`.
 - [`+layout.svelte:bookSlug`](%2Blayout.svelte), [`+layout.svelte:currentTL`](%2Blayout.svelte), [`+layout.svelte:currentChapter`](%2Blayout.svelte) — parsed from `page.url.pathname` segments 1–3 (defaults `lotm`, `webnovel`, `1`).
 - [`+layout.svelte:currentChapterMeta`](%2Blayout.svelte) / `chapterSlug` / `chapterTitle` / `githubID` / `totalChapters` — derived from [`../../lib/meta.json`](../../lib/meta.json), falling back to `readerState.ch_meta` and then to `currentChapter` (`chapterSlug`), `""` (`chapterTitle`) or `1` (`githubID`, `totalChapters`).
-- [`+layout.svelte:handleKeydown`](%2Blayout.svelte) — shortcuts: `h` book page, `e` edit modal, `t` table of contents, `s` settings, `c` comments, `f` fullscreen, `n`/`ArrowRight` next, `p`/`ArrowLeft` previous.
+- [`+layout.svelte:handleKeydown`](%2Blayout.svelte) — shortcuts: `h` book page, `e` edit modal, `t` table of contents, `s` settings, `g` glossary, `c` comments, `f` fullscreen, `n`/`ArrowRight` next, `p`/`ArrowLeft` previous.
 - [`+layout.svelte:revealComments`](%2Blayout.svelte) / [`+layout.svelte:fetchCommentCount`](%2Blayout.svelte) — lazy Giscus loading (`repo="bittu5134/lotm-reader"`, `mapping="number"`, `term=githubID`); the count fetch returns early when `githubID <= 0`.
 - `<svelte:head>` — `<title>`, `description`, `og:type` (`article`), `og:site_name`, `og:title`, `og:description`, `twitter:card`, `twitter:title` and `twitter:description`, all derived from `bookSlug`, `chapterSlug` and `chapterTitle`.
 - Comments error UI: when `giscusStatus === "error"` a "Comments Rate Limit Exceeded" card replaces the Giscus widget; when open but logged out a "Having trouble loading comments?" banner shows. Both link to `https://giscus.app/api/oauth/authorize?redirect_uri=…#comments` (login) and `https://github.com/bittu5134/lotm-reader/discussions/{githubID}` (new tab).
 - [`reader.css`](reader.css) — chapter typography (centered headings with underline accents, image sizing, `hidden-caption`, `hr` ornament); loaded by the generated pages via `?url`.
-- Child components: [`../../lib/reader/Navbar.svelte`](../../lib/reader/Navbar.svelte) (rendered with `prefs`, `bookSlug`, `bookData` and `bind:navState`) and [`../../lib/reader/InfoBanner.svelte`](../../lib/reader/InfoBanner.svelte) (only when `prefs.config.showBottomBanner`), documented in [`../../lib/reader/README.md`](../../lib/reader/README.md). The layout also imports [`../../app.css`](../../app.css).
+- Child components: [`../../lib/reader/Navbar.svelte`](../../lib/reader/Navbar.svelte) (rendered with `prefs`, `bookSlug`, `bookData`, `bind:navState` and `onglossary` when a glossary loaded), [`../../lib/reader/Glossary.svelte`](../../lib/reader/Glossary.svelte) (only when [`../../lib/glossary.ts:loadGlossary`](../../lib/glossary.ts) resolved an index for the book/TL) and [`../../lib/reader/InfoBanner.svelte`](../../lib/reader/InfoBanner.svelte) (only when `prefs.config.showBottomBanner`), documented in [`../../lib/reader/README.md`](../../lib/reader/README.md). The layout also imports [`../../app.css`](../../app.css).
 
 ## Invariants
 
@@ -32,7 +33,9 @@ Chapter-reading shell. The chapter pages themselves live under `read/<book>/<tl>
 ## Side Effects
 
 - `localStorage["readerSettings"]` read on construction and written on every `config` change ([`+layout.svelte:UserPreferences`](%2Blayout.svelte)).
-- `localStorage["lastRead"]` written on scroll (`book`, `tl`, `slug`, `scroll`, `timestamp`) and used on mount to restore scroll position ([`+layout.svelte:handleScroll`](%2Blayout.svelte)).
+- `localStorage["lastRead"]` (per book, via [`../../lib/progress.ts`](../../lib/progress.ts)) written when a different chapter opens (`afterNavigate`, scroll `0`) and on scroll, and used on mount to restore the scroll position when book, TL and chapter match ([`+layout.svelte:handleScroll`](%2Blayout.svelte)).
+- `localStorage["readChapters"]` gets the chapter once the bottom of the chapter `<article>` is on screen ([`+layout.svelte:handleScroll`](%2Blayout.svelte)).
+- After each navigation, and when the glossary or `glossaryHighlights` changes, the chapter `<article>` DOM is rewritten by [`../../lib/glossary.ts:highlight`](../../lib/glossary.ts) / `clearHighlights`; a click on a term opens the glossary dialog on that entry.
 - `localStorage["giscusLoggedIn"]` read on init and on each navigation, written from Giscus `postMessage` viewer data, and reset to `"false"` when Giscus reports an error.
 - Sets `data-theme` on `document.documentElement`.
 - `fetch` to `https://api.github.com/repos/bittu5134/lotm-reader/discussions/{id}` for the comment count ([`+layout.svelte:fetchCommentCount`](%2Blayout.svelte)).

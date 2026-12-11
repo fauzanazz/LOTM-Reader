@@ -8,7 +8,7 @@ SvelteKit route group for the marketing/navigation pages (home, book pages, dona
 
 - [`+layout.svelte`](%2Blayout.svelte) — imports [`../../app.css`](../../app.css); sets `<title>` and OG/Twitter meta; renders `children`; shows a back button on every page except `/`.
 - [`+layout.svelte:handleBack`](%2Blayout.svelte) — `goto("../")` when browser history exists, else `goto("/")`.
-- [`+page.svelte`](%2Bpage.svelte) — home page (`/`): a 3D hover card (`imgTheFool`, `hover-3d`), the `<h1>` "Lord of the Mysteries" with the quote, "Read Now" (`/book`, with `data-sveltekit-preload-data`), "Download" (`/download`) and a side rail: Donate (`/donate`), "Info" tooltip linking to `https://github.com/Bittu5134/LOTM-Reader`, contributing guide (`.../blob/main/contributing.md`), Discord (`https://discord.gg/XmzJVsyuTQ`).
+- [`+page.svelte`](%2Bpage.svelte) — home page (`/`): a 3D hover card (`imgTheFool`, `hover-3d`), the `<h1>` "Lord of the Mysteries" with the quote, "Read Now" (`/book`, with `data-sveltekit-preload-data`), "Download" (`/download`), [`../../lib/ContinueReading.svelte`](../../lib/ContinueReading.svelte) and a side rail: Donate (`/donate`), "Info" tooltip linking to `https://github.com/Bittu5134/LOTM-Reader`, contributing guide (`.../blob/main/contributing.md`), Discord (`https://discord.gg/XmzJVsyuTQ`).
 - [`test.md`](test.md) — stray Markdown sample; not routed because it is not named `+page` (the extension list in [`../../../svelte.config.js:config`](../../../svelte.config.js) is irrelevant to that).
 - [`book/README.md`](book/README.md) — `/book/` and `/book/[book]/`.
 - [`donate/README.md`](donate/README.md) — `/donate/`.
