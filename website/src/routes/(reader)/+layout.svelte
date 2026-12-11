@@ -389,14 +389,6 @@
     );
   }
 
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(console.error);
-    } else {
-      document.exitFullscreen();
-    }
-  }
-
   function handleKeydown(event: KeyboardEvent) {
     if (["INPUT", "TEXTAREA"].includes((event.target as HTMLElement).tagName))
       return;
@@ -427,7 +419,7 @@
           ?.scrollIntoView({ behavior: "smooth" });
         break;
       case "f":
-        toggleFullscreen();
+        navbarRef?.toggleFullscreen();
         break;
       case "n":
       case "arrowright":

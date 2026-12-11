@@ -10,6 +10,11 @@
     settings: null as HTMLDialogElement | null,
     edit: null as HTMLDialogElement | null,
   });
+  // iPhone Safari has no element Fullscreen API; hide the control there.
+  let canFullscreen = $state(true);
+  $effect(() => {
+    canFullscreen = document.fullscreenEnabled;
+  });
 
   // --- Constants: Themes ---
   const PRIORITY_THEMES = [
@@ -92,7 +97,7 @@
     );
   });
 
-  function toggleFullscreen() {
+  export function toggleFullscreen() {
     if (!document.fullscreenElement) {
       modals.chapter?.close();
       modals.settings?.close();
@@ -192,7 +197,9 @@
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-lg text-primary">Contents</h3>
         <form method="dialog">
-          <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close">
+            <Icon icon="material-symbols:close-rounded" class="size-5" />
+          </button>
         </form>
       </div>
       <div class="flex gap-2">
@@ -240,26 +247,31 @@
       <h3 class="font-bold text-lg flex items-center gap-2 text-primary">
         <Icon icon="material-symbols:settings-outline-rounded" /> Settings
       </h3>
-      <div class="flex gap-2">
+      <div class="flex items-center gap-1">
         <button
-          class="btn btn-xs btn-ghost text-error rounded-btn"
-          onclick={() => prefs.reset()}>Reset</button
+          class="btn btn-sm btn-ghost text-error rounded-btn"
+          onclick={() => prefs.reset()}
         >
+          <Icon icon="material-symbols:restart-alt-rounded" class="size-4" /> Reset
+        </button>
         <form method="dialog">
-          <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+          <button class="btn btn-sm btn-circle btn-ghost" aria-label="Close">
+            <Icon icon="material-symbols:close-rounded" class="size-5" />
+          </button>
         </form>
       </div>
     </div>
 
     <div class="grid md:grid-cols-2 gap-8">
       <div class="space-y-4">
-        <h4 class="text-xs font-bold opacity-50 uppercase tracking-widest">
+        <h4 class="text-xs font-bold opacity-70 uppercase tracking-widest">
           Appearance
         </h4>
 
         <div class="form-control">
-          <label class="label"><span class="label-text">Theme</span></label>
+          <label class="label" for="set-theme"><span class="label-text">Theme</span></label>
           <select
+            id="set-theme"
             class="select select-bordered select-sm w-full rounded-btn focus:select-primary"
             bind:value={prefs.config.theme}
           >
@@ -281,8 +293,9 @@
         </div>
 
         <div class="form-control">
-          <label class="label"><span class="label-text">Font</span></label>
+          <label class="label" for="set-font"><span class="label-text">Font</span></label>
           <select
+            id="set-font"
             class="select select-bordered select-sm w-full rounded-btn focus:select-primary"
             bind:value={prefs.config.font}
           >
@@ -312,53 +325,59 @@
       </div>
 
       <div class="space-y-4">
-        <h4 class="text-xs font-bold opacity-50 uppercase tracking-widest">
+        <h4 class="text-xs font-bold opacity-70 uppercase tracking-widest">
           Readability
         </h4>
         <div class="grid grid-cols-2 gap-4">
           <div class="form-control">
-            <label class="label text-xs">Size ({prefs.config.fontSize}px)</label
+            <label class="label text-xs" for="set-size">Size ({prefs.config.fontSize}px)</label
             >
             <input
+              id="set-size"
               type="range"
               min="12"
               max="32"
-              class="range range-xs range-primary"
+              class="range range-xs range-primary w-full"
               bind:value={prefs.config.fontSize}
             />
           </div>
           <div class="form-control">
-            <label class="label text-xs"
+            <label class="label text-xs" for="set-height"
               >Height ({prefs.config.lineHeight})</label
             >
             <input
+              id="set-height"
               type="range"
               min="1.2"
               max="2.5"
               step="0.1"
-              class="range range-xs range-secondary"
+              class="range range-xs range-primary w-full"
               bind:value={prefs.config.lineHeight}
             />
           </div>
         </div>
         <div class="form-control">
-          <label class="label text-xs">Weight ({prefs.config.fontWeight})</label
+          <label class="label text-xs" for="set-weight">Weight ({prefs.config.fontWeight})</label
           >
           <input
+            id="set-weight"
             type="range"
             min="300"
             max="900"
             step="25"
-            class="range range-xs range-accent"
+            class="range range-xs range-primary w-full"
             bind:value={prefs.config.fontWeight}
           />
         </div>
-        <div class="join w-full">
+        <div class="join w-full" role="group" aria-label="Text alignment">
           {#each ["left", "center", "right", "justify"] as align}
             <button
               class="join-item btn btn-xs grow {prefs.config.textAlign === align
                 ? 'btn-primary'
                 : 'btn-ghost bg-base-200'}"
+              aria-label="Align {align}"
+              aria-pressed={prefs.config.textAlign === align}
+              title="Align {align}"
               onclick={() => (prefs.config.textAlign = align)}
             >
               <Icon icon="material-symbols:format-align-{align}" />
@@ -380,7 +399,7 @@
             <label class="label cursor-pointer justify-start gap-3">
               <input
                 type="checkbox"
-                class="toggle toggle-secondary toggle-sm"
+                class="toggle toggle-primary toggle-sm"
                 bind:checked={prefs.config.hyphens}
               />
               <span class="label-text">Auto-Hyphenation</span>
@@ -389,23 +408,25 @@
         </div>
 
         <div class="divider my-2"></div>
-        <h4 class="text-xs font-bold opacity-50 uppercase tracking-widest">
+        <h4 class="text-xs font-bold opacity-70 uppercase tracking-widest">
           Interface
         </h4>
 
-        <button
-          class="btn btn-outline btn-primary btn-sm w-full rounded-btn"
-          onclick={toggleFullscreen}
-        >
-          <Icon icon="material-symbols:fullscreen" class="size-5" /> Toggle Fullscreen
-        </button>
+        {#if canFullscreen}
+          <button
+            class="btn btn-outline btn-primary btn-sm w-full rounded-btn"
+            onclick={toggleFullscreen}
+          >
+            <Icon icon="material-symbols:fullscreen" class="size-5" /> Toggle Fullscreen
+          </button>
+        {/if}
 
         <div class="flex flex-col gap-1">
           <div class="form-control">
             <label class="label cursor-pointer justify-start gap-3">
               <input
                 type="checkbox"
-                class="toggle toggle-sm toggle-accent"
+                class="toggle toggle-sm toggle-primary"
                 bind:checked={prefs.config.navbarSticky}
               />
               <span class="label-text">Sticky Navbar</span>
@@ -415,7 +436,7 @@
             <label class="label cursor-pointer justify-start gap-3">
               <input
                 type="checkbox"
-                class="toggle toggle-sm toggle-accent"
+                class="toggle toggle-sm toggle-primary"
                 bind:checked={prefs.config.navbarVisible}
               />
               <span class="label-text">Show Navbar</span>
@@ -425,7 +446,7 @@
             <label class="label cursor-pointer justify-start gap-3">
               <input
                 type="checkbox"
-                class="toggle toggle-sm toggle-accent"
+                class="toggle toggle-sm toggle-primary"
                 bind:checked={prefs.config.showBottomBanner}
               />
               <span class="label-text">Info Banner</span>
@@ -435,7 +456,7 @@
             <label class="label cursor-pointer justify-start gap-3">
               <input
                 type="checkbox"
-                class="toggle toggle-sm toggle-accent"
+                class="toggle toggle-sm toggle-primary"
                 bind:checked={prefs.config.showComments}
               />
               <span class="label-text">Show Comments</span>
@@ -451,9 +472,12 @@
 <dialog bind:this={modals.edit} class="modal modal-bottom sm:modal-middle">
   <div class="modal-box bg-base-100 rounded-box">
     <form method="dialog">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
-        >✕</button
+      <button
+        class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+        aria-label="Close"
       >
+        <Icon icon="material-symbols:close-rounded" class="size-5" />
+      </button>
     </form>
     <h3 class="font-bold text-lg mb-4 text-primary">Contribute</h3>
     <div class="flex flex-col gap-3">

@@ -1,27 +1,25 @@
-img {
+:where(.chapter-content) img {
   border-radius: 0.5em;
   max-height: 85vh;
   width: auto;
   margin: auto;
 }
 
-figcaption {
+:where(.chapter-content) figcaption {
   font-size: medium;
   margin-top: 0.5em;
   text-align: center;
 }
-img.hidden-caption + figcaption {
+:where(.chapter-content) img.hidden-caption + figcaption {
   display: none;
 }
-.hidden-caption + figcaption {
+:where(.chapter-content) .hidden-caption + figcaption {
   display: none;
 }
-figure:has(.hidden-caption) figcaption {
+:where(.chapter-content) figure:has(.hidden-caption) figcaption {
   display: none;
 }
-h1,
-h2,
-h3 {
+:where(.chapter-content) :is(h1, h2, h3) {
   text-align: center;
   position: relative;
   padding-bottom: 0.5em;
@@ -29,9 +27,7 @@ h3 {
   font-variant: small-caps;
 }
 
-h1::after,
-h2::after,
-h3::after {
+:where(.chapter-content) :is(h1, h2, h3)::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -43,7 +39,7 @@ h3::after {
   border-radius: 2px;
 }
 
-hr {
+:where(.chapter-content) hr {
   border: none;
   border-top: 0.1em solid currentColor;
   overflow: visible;
@@ -52,7 +48,7 @@ hr {
   margin: 2rem 0;
 }
 
-hr::after {
+:where(.chapter-content) hr::after {
   content: "✟";
   display: inline-block;
   position: relative;
