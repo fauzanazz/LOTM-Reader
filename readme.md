@@ -108,6 +108,67 @@ For any inquiries, reach out via email at <a href="mailto: ssr7a5134@gmail.com">
 
 ---
 
+## 🧭 Repository Blueprint
+
+This section is the EGM contract for developers and AI agents. The text above is the project description for readers.
+
+### System Overview
+
+The repository is a static reader for fan translations of *Lord of the Mysteries* (`lotm`) and *Circle of Inevitability* (`coi`). Markdown chapters in `chapters/` and illustrations in `images/` are the source content. Python scripts in `scripts/` turn the content into SvelteKit chapter pages and EPUB files. The SvelteKit site in `website/` is fully prerendered and deployed to Cloudflare Pages. GitHub Actions workflows in `.github/workflows/` run every pipeline.
+
+```mermaid
+flowchart LR
+  chapters["chapters/*/*/NNNN.md"] --> build_web["scripts/build_web.py"]
+  images["images/"] --> optimize["scripts/optimize_images.py"] --> images
+  images -->|"deploy-website.yml xcopy"| static["website/static/assets/images"]
+  static --> build_web
+  build_web --> routes["website/src/routes/(reader)/read/**"]
+  build_web --> meta["website/src/lib/meta.json"]
+  routes --> site["npm run build → website/build/"]
+  meta --> site
+  site -->|"wrangler pages deploy"| pages["Cloudflare Pages (beyonder)"]
+  images --> images_epub["scripts/images_epub.py"] --> imgout["images_default/, images_legacy/"]
+  chapters --> build_epub["scripts/build_epub.py"]
+  imgout --> build_epub
+  build_epub --> epub["epub/*.epub → GitHub Release"]
+  comment["GitHub Discussion comment"] -->|"discussions.yml"| discussion["scripts/discussion.py"]
+  discussion -->|"GraphQL updateDiscussionComment"| comment
+  discussion -->|"webhook DISCORD_MAIN"| discord["Discord"]
+```
+
+### Subdirectories & System Boundaries
+
+- `scripts/`: [./scripts/README.md](./scripts/README.md) - Python build and automation scripts: image optimization, EPUB image sets, EPUB build with pandoc, website page generation, and the Discord discussion bridge.
+- `website/`: [./website/README.md](./website/README.md) - SvelteKit 2 / Svelte 5 static site (adapter-static, Tailwind v4, daisyUI). It consumes the pages and `meta.json` that `scripts/build_web.py` generates.
+- `chapters/` - Content only, no contract. Markdown chapters per book and translation (`lotm/webnovel`, `lotm/oldtl`, `coi/webnovel`). Each folder has a `0000.md` front-matter file.
+- `images/` - Content only, no contract. Illustrations per book (`lotm/`, `coi/`).
+- `.github/workflows/` - CI only, no contract. `deploy-website.yml`, `generate-epub.yml`, `process-images.yml`, `discussions.yml`.
+
+### Global Invariants
+
+- Run every script from the repository root. All script paths are relative to the working directory (`scripts/build_web.py:TEMPLATE_PATH`, `scripts/build_epub.py`).
+- `scripts/build_web.py` must run before `npm run build`. The generated `website/src/routes/(reader)/read/**` pages and `website/src/lib/meta.json` are build output; do not edit them by hand. `read/**` is git-ignored.
+- `images/` must be copied to `website/static/assets/images/` before `scripts/build_web.py` runs, because it reads image sizes from there (`deploy-website.yml` step "Sync Images to Static", `scripts/build_web.py:process_html_images`). `website/static/assets/images/**` is git-ignored, so every checkout needs this copy step.
+- EPUB order: `scripts/images_epub.py` runs before `scripts/build_epub.py` (`generate-epub.yml`). `scripts/images_epub.py` reads only `.webp` files, which `scripts/optimize_images.py` produces.
+- The book slugs `lotm` and `coi` and the translation keys `webnovel` and `oldtl` must match across `chapters/`, `meta.json`, and `website/src/routes/(website)/book/[book]/+page.svelte:bookConfigs`.
+- The EPUB file names in `website/src/routes/(website)/download/+page.svelte:archives` must match the assets of the latest GitHub release.
+- All site URLs end in a slash (`website/src/routes/+layout.ts:trailingSlash`); relative page links depend on it.
+
+### Global Side Effects
+
+- `deploy-website.yml` deploys `website/build/` to Cloudflare Pages project `beyonder` with the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- `generate-epub.yml` creates a GitHub Release `v<YYYY.MM.DD>` with `epub/*.epub`.
+- `process-images.yml` rewrites files in `images/` (`scripts/optimize_images.py` renames files and deletes non-WebP originals) and auto-commits them.
+- `discussions.yml` runs `scripts/discussion.py`, which can edit GitHub Discussion comments and posts to the Discord webhook `DISCORD_MAIN`.
+- The reader fetches discussion data from `api.github.com` and stores settings and progress in browser `localStorage`.
+
+### System Verification
+
+- Run: `cd website && npm run check`
+- No test suite exists for `scripts/`.
+
+---
+
 ## ⭐ Star History
 
 <a href="https://www.star-history.com/#Bittu5134/LOTM-Reader&Date">
